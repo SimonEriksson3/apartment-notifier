@@ -15,8 +15,20 @@ namespace ApartmentNotifier.Services
 
         public async Task RunAsync()
         {
-            //Loading search criteria for BalderSource
-            var balderCriteria = await SearchCriteria.LoadForSourceAsync("Balder");
+            //Search criteria for BalderSource
+            SearchCriteria balderCriteria;
+
+            //Loading search criteria for sources
+            try
+            {
+                balderCriteria = SearchCriteria.LoadForSource("Balder");
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Error loading search criteria: {e.Message}");
+                return;
+            }
+
             await using var browser = new BrowserService();
             var allApartments = new List<Apartment>();
             var notifiedApartments = await StorageService.GetNotifiedApartments();
@@ -25,13 +37,13 @@ namespace ApartmentNotifier.Services
             _sources.Add(new BalderSource(browser, balderCriteria));
 
             foreach (var source in _sources)
-            {   
+            {
                 var apartments = await source.GetApartmentsAsync();
                 var filteredApartments = FilterApartments(apartments, source.Criteria, notifiedApartments);
                 allApartments.AddRange(filteredApartments);
             }
 
-            foreach(var apartment in allApartments)
+            foreach (var apartment in allApartments)
             {
                 Console.WriteLine(apartment.ToString());
             }
@@ -39,7 +51,7 @@ namespace ApartmentNotifier.Services
             if (allApartments.Count > 0)
             {
                 Console.WriteLine($"Found {allApartments.Count} new apartments matching your criteria.");
-                foreach(var notificationService in _notificationServices)
+                foreach (var notificationService in _notificationServices)
                 {
                     //Send notifications
                     await notificationService.SendNotificationAsync(allApartments);
@@ -53,7 +65,8 @@ namespace ApartmentNotifier.Services
             //TODO: Det finns en bugg där den ibland (eller relativt ofta) missar vad som verkar vara den första apartment-objektet hos balder
         }
 
-        public IEnumerable<Apartment> FilterApartments(IEnumerable<Apartment> apartments, SearchCriteria criteria, List<Apartment> notifiedApartments) {
+        public IEnumerable<Apartment> FilterApartments(IEnumerable<Apartment> apartments, SearchCriteria criteria, List<Apartment> notifiedApartments)
+        {
 
             var notifiedIds = new HashSet<string>(notifiedApartments.Select(a => a.Id)).ToHashSet();
 

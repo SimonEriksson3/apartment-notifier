@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using Microsoft.Extensions.Configuration;
 using System.Text.Json;
 
 namespace ApartmentNotifier.Models
@@ -28,33 +26,18 @@ namespace ApartmentNotifier.Models
         }
 
         //Load search criteria for a specific source from appsettings.json
-        public static async Task<SearchCriteria> LoadForSourceAsync(string sourceName, string fileName = "appsettings.json")
+        public static SearchCriteria LoadForSource(string sourceName, string fileName = "appsettings.json")
         {
+            var configuration = new ConfigurationBuilder()
+                .SetBasePath(AppDomain.CurrentDomain.BaseDirectory)
+                .AddJsonFile(fileName, optional: false, reloadOnChange: true)
+                .Build();
 
-            string filePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, fileName);
+            var criteria = configuration
+                .GetSection($"Sources:{sourceName}")
+                .Get<SearchCriteria>();
 
-            if (!File.Exists(filePath))
-            {
-                Console.WriteLine($"File {filePath} does not exist. Using empty search criteria.");
-                return new SearchCriteria();
-            }
-
-            string jsonText = await File.ReadAllTextAsync(filePath);
-            using var doc = JsonDocument.Parse(jsonText);
-
-            //Search for sources
-            if (doc.RootElement.TryGetProperty("Sources", out var sources) &&
-                sources.TryGetProperty(sourceName, out var sourceElement))
-            {
-                var options = new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                };
-                return JsonSerializer.Deserialize<SearchCriteria>(sourceElement.GetRawText(), options) ?? new SearchCriteria();
-            }
-
-            Console.WriteLine($"Source {sourceName} not found in {filePath}. Using empty criteria.");
-            return new SearchCriteria();
+            return criteria ?? throw new Exception($"Search criteria for source {sourceName} could not be loaded from {fileName}.");
         }
     }
 }
