@@ -1,38 +1,33 @@
 ﻿using ApartmentNotifier.Models;
 using ApartmentNotifier.Sources;
-using Microsoft.Playwright;
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices.Marshalling;
-using System.Text;
 
 namespace ApartmentNotifier.Services
 {
     public class SearchManager
     {
         private readonly List<IApartmentSource> _sources = new List<IApartmentSource>();
+        private readonly List<INotificationService> _notificationServices;
 
-        public SearchManager()
+        public SearchManager(IEnumerable<INotificationService> notificationService)
         {
-
+            _notificationServices = notificationService.ToList();
         }
 
         public async Task RunAsync()
         {
             //Loading search criteria for BalderSource
             var balderCriteria = await SearchCriteria.LoadForSourceAsync("Balder");
-
             await using var browser = new BrowserService();
-            await browser.InitAsync();
-
             var allApartments = new List<Apartment>();
+            var notifiedApartments = await StorageService.GetNotifiedApartments();
+            await browser.InitAsync();
 
             _sources.Add(new BalderSource(browser, balderCriteria));
 
             foreach (var source in _sources)
             {   
                 var apartments = await source.GetApartmentsAsync();
-                var filteredApartments = FilterApartments(apartments, source.Criteria);
+                var filteredApartments = FilterApartments(apartments, source.Criteria, notifiedApartments);
                 allApartments.AddRange(filteredApartments);
             }
 
@@ -41,11 +36,26 @@ namespace ApartmentNotifier.Services
                 Console.WriteLine(apartment.ToString());
             }
 
-            //TODO: Add logic for sorting through already seen apartments and notifying user of new ones
-
+            if (allApartments.Count > 0)
+            {
+                Console.WriteLine($"Found {allApartments.Count} new apartments matching your criteria.");
+                foreach(var notificationService in _notificationServices)
+                {
+                    //Send notifications
+                    await notificationService.SendNotificationAsync(allApartments);
+                }
+                await StorageService.SaveNotifiedApartments(allApartments); //Store apartments
+            }
+            else
+            {
+                Console.WriteLine("No new apartments found matching your criteria.");
+            }
+            //TODO: Det finns en bugg där den ibland (eller relativt ofta) missar vad som verkar vara den första apartment-objektet hos balder
         }
 
-        public IEnumerable<Apartment> FilterApartments(IEnumerable<Apartment> apartments, SearchCriteria criteria) {
+        public IEnumerable<Apartment> FilterApartments(IEnumerable<Apartment> apartments, SearchCriteria criteria, List<Apartment> notifiedApartments) {
+
+            var notifiedIds = new HashSet<string>(notifiedApartments.Select(a => a.Id)).ToHashSet();
 
             var filtered = apartments.AsEnumerable();
 
@@ -68,6 +78,9 @@ namespace ApartmentNotifier.Services
             {
                 filtered = filtered.Where(a => a.Bedrooms <= criteria.MaxBedrooms.Value);
             }
+
+            //Exclude already notified apartments
+            filtered = filtered.Where(a => !notifiedIds.Contains(a.Id));
 
             return filtered.ToList();
         }

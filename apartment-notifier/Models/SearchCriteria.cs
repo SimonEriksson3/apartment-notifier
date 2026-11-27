@@ -48,7 +48,7 @@ namespace ApartmentNotifier.Models
             {
                 var options = new JsonSerializerOptions
                 {
-                    PropertyNameCaseInsensitive = true,
+                    PropertyNameCaseInsensitive = true
                 };
                 return JsonSerializer.Deserialize<SearchCriteria>(sourceElement.GetRawText(), options) ?? new SearchCriteria();
             }

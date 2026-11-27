@@ -37,6 +37,11 @@ namespace ApartmentNotifier.Sources
             }
         }
 
+        /// <summary>
+        /// Searches Balders website for apartments matching the search criteria and returns a list of found apartments.
+        /// Further filtering is applied in SearchManager.
+        /// </summary>
+        /// <returns>List of Apartment-objects</returns>
         public async Task<IEnumerable<Apartment>> GetApartmentsAsync()
         {
             //Initial test, needs work
@@ -66,6 +71,7 @@ namespace ApartmentNotifier.Sources
                 while (hasMorePages)
                 {
                     var apartmentIdentifiers = await _page.Locator("article").AllAsync();
+                    Console.WriteLine($"Found {apartmentIdentifiers.Count} apartment cards.");
 
                     if (apartmentIdentifiers.Count == 0)
                     {
@@ -119,16 +125,28 @@ namespace ApartmentNotifier.Sources
 
         private async Task<Apartment> ParseApartmentIdentifiersAsync(ILocator identifier)
         {
-            var linkElement = identifier.Locator("xpath=ancestor::a");
+            var linkElement = identifier.Locator("a[href]").First;
 
-            if (await linkElement.CountAsync() == 0) {
+            if (await linkElement.CountAsync() == 0)
+            {
+                linkElement = identifier.Locator("xpath=ancestor::a[1]");
+            }
+
+            if (await linkElement.CountAsync() == 0)
+            {
+                Console.WriteLine("Could not find a link for apartment.");
                 return null;
             }
 
             string href = await linkElement.GetAttributeAsync("href") ?? "Unknown";
 
-            if (href.Contains("/projekt/") || string.IsNullOrEmpty(href)) return null; //Skip project links
+            Console.WriteLine($"Found apartment link: {href}");
 
+            if (href.Contains("/projekt/") || string.IsNullOrEmpty(href))
+            {
+                Console.WriteLine($"Skipping link: {href}");
+                return null; //Skip project links
+            }
             //Apartment address and location
             var address = (await identifier.Locator("h3").TextContentAsync())?.Trim() ?? "Unknown address";
             var location = (await identifier.Locator("h3 + span").TextContentAsync())?.Trim(); //Find the span that follows the h3 element
