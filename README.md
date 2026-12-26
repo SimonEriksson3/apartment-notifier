@@ -58,6 +58,17 @@ apartment-notifier/
 - **Services** handle browser automation, coordinating searches, storing previously notified apartments, and sending email notifications.
 - **SearchManager** manages the search process. It loads the search criteria, retrieves apartment listings, filters out listings that do not match the criteria or have already been notified, sends email notifications, and saves the results.
 
+### Extensibility and architecture
+
+The application is designed with extensibility in mind, using interfaces to separate core functionality from individual implementations.
+
+- **Apartment sources:** New websites can be integrated by implementing the `IApartmentSource` interface. Each source is responsible for its own website-specific retrieval and data extraction logic. Shared browser functionality is provided by `BrowserService`.
+- **Notification services:** Additional notification methods can be added by implementing the `INotificationService` interface. This allows multiple notification services to be used without modifying the core search logic.
+
+Each implementation is currently registered manually in the application. Apartment sources are registered in `SearchManager`, while notification services are registered in `Program.cs`. This keeps the architecture straightforward while allowing new sources and notification methods to be added without rewriting existing functionality.
+
+Search criteria are configured separately for each apartment source in `appsettings.json`.
+
 ### Filtering
 
 Filtering takes place in two steps:
