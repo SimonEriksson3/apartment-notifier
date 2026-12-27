@@ -1,5 +1,4 @@
 ﻿using Microsoft.Extensions.Configuration;
-using System.Text.Json;
 
 namespace ApartmentNotifier.Models
 {
@@ -26,18 +25,16 @@ namespace ApartmentNotifier.Models
         }
 
         //Load search criteria for a specific source from appsettings.json
-        public static SearchCriteria LoadForSource(string sourceName, string fileName = "appsettings.json")
+        public static SearchCriteria LoadForSource(
+            IConfiguration configuration,
+            string sourceName)
         {
-            var configuration = new ConfigurationBuilder()
-                .SetBasePath(AppDomain.CurrentDomain.BaseDirectory)
-                .AddJsonFile(fileName, optional: false, reloadOnChange: true)
-                .Build();
-
             var criteria = configuration
                 .GetSection($"Sources:{sourceName}")
                 .Get<SearchCriteria>();
 
-            return criteria ?? throw new Exception($"Search criteria for source {sourceName} could not be loaded from {fileName}.");
+            return criteria ?? throw new Exception(
+                $"Search criteria for source {sourceName} could not be loaded.");
         }
     }
 }

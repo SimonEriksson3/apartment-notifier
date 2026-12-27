@@ -8,26 +8,37 @@ namespace ApartmentNotifier.Services
         private IPlaywright _playwright;
         private IBrowser _browser;
         private IBrowserContext _context;
-        //private IPage _page; //Page instance
+        private readonly BrowserSettings _settings;
 
+        public BrowserService(BrowserSettings settings)
+        {
+            _settings = settings;
+        }
         public async Task InitAsync()
         {
             // Initialize Playwright and launch the browser
             _playwright = await Playwright.CreateAsync();
-            _browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
-            {
-                Headless = false
-            });
 
-            _context = await _browser.NewContextAsync(new BrowserNewContextOptions
-            {
-                ViewportSize = new ViewportSize { Width = 1280, Height = 1024 }
-            });
+            _browser = await _playwright.Chromium.LaunchAsync(
+                new BrowserTypeLaunchOptions
+                {
+                    Headless = _settings.Headless,
+                });
+
+            _context = await _browser.NewContextAsync(
+                new BrowserNewContextOptions
+                {
+                    ViewportSize = new ViewportSize
+                    { 
+                        Width = _settings.ViewportWidth, 
+                        Height = _settings.ViewportHeight 
+                    }
+                });
         }
 
         public async Task DeclineCookies(IPage page, string keyword)
         {
-            var decline = page.GetByText(keyword, new() { Exact = false }); 
+            var decline = page.GetByText(keyword, new() { Exact = false });
 
             if (await decline.CountAsync() > 0)
             {

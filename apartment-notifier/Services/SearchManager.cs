@@ -8,18 +8,22 @@ namespace ApartmentNotifier.Services
         private readonly IReadOnlyList<INotificationService> _notificationServices;
         private readonly IReadOnlyList<IApartmentSource> _apartmentSources;
 
+        private readonly StorageService _storageService;
+
         public SearchManager(
             IEnumerable<INotificationService> notificationServices,
-            IEnumerable<IApartmentSource> apartmentSources)
+            IEnumerable<IApartmentSource> apartmentSources,
+            StorageService storageService)
         {
             _notificationServices = notificationServices.ToList();
             _apartmentSources = apartmentSources.ToList();
+            _storageService = storageService;
         }
 
         public async Task RunAsync()
         {
             var foundApartments = new List<Apartment>();
-            var notifiedApartments = await StorageService.GetNotifiedApartments();
+            var notifiedApartments = await _storageService.GetNotifiedApartments();
 
             foreach (var source in _apartmentSources)
             {
@@ -47,7 +51,7 @@ namespace ApartmentNotifier.Services
 
             foreach (var apartment in foundApartments)
             {
-                Console.WriteLine(apartment);
+                Console.WriteLine(apartment.ToString());
             }
 
             foreach (var notificationService in _notificationServices)
@@ -56,7 +60,7 @@ namespace ApartmentNotifier.Services
                 await notificationService.SendNotificationAsync(foundApartments);
             }
 
-            await StorageService.SaveNotifiedApartments(foundApartments); //Store apartments
+            await _storageService.SaveNotifiedApartments(foundApartments); //Store apartments
         }
 
         public IEnumerable<Apartment> FilterApartments(

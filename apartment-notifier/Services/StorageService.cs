@@ -6,21 +6,23 @@ namespace ApartmentNotifier.Services
 {
     public class StorageService
     {
+        private readonly string _filePath;
 
-        static string fileName = "notified_apartments.json"; //Move this setting to appsettings.json later?
+        public StorageService(string filePath)
+        {
+            _filePath = filePath;
+        }
 
-        public static async Task<List<Apartment>> GetNotifiedApartments()
+        public async Task<List<Apartment>> GetNotifiedApartments()
         {
             List<Apartment> apartments = new List<Apartment>();
 
-            string filePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, fileName);
-
-            if (!File.Exists(filePath))
+            if (!File.Exists(_filePath))
             {
                 return apartments; // Return empty list if file does not exist
             }
 
-            string jsonText = await File.ReadAllTextAsync(filePath);
+            string jsonText = await File.ReadAllTextAsync(_filePath);
 
             var options = new JsonSerializerOptions
             {
@@ -37,9 +39,8 @@ namespace ApartmentNotifier.Services
         }
 
         //Saves apartments that we already sent notifications for to keep track of new ones.
-        public static async Task SaveNotifiedApartments(List<Apartment> apartments)
+        public async Task SaveNotifiedApartments(List<Apartment> apartments)
         {
-            string filePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, fileName);
 
             List<Apartment> existingApartments = await GetNotifiedApartments();
 
@@ -58,7 +59,7 @@ namespace ApartmentNotifier.Services
             };
             string jsonText = JsonSerializer.Serialize(existingApartments, options);
 
-            await File.WriteAllTextAsync(filePath, jsonText, Encoding.UTF8);
+            await File.WriteAllTextAsync(_filePath, jsonText, Encoding.UTF8);
         }
     }
 }

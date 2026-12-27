@@ -8,31 +8,27 @@ namespace ApartmentNotifier.Services
 {
     public static class EmailSettingsLoader
     {
-        public static EmailSettings Load()
+        public static EmailSettings Load(IConfiguration configuration)
         {
-            var emailConfiguration = new ConfigurationBuilder()
-            .SetBasePath(AppDomain.CurrentDomain.BaseDirectory)
-            .AddJsonFile("appsettings.json", optional: false)
-            .AddEnvironmentVariables()
-            .Build();
-
-            //Loading email settings from appsettings.json (SMTP server, port, recipients)
-            var emailSettings = emailConfiguration
+            var emailSettings = configuration
                 .GetSection("EmailSettings")
                 .Get<EmailSettings>()
-                ?? throw new Exception("EmailSettings could not be loaded from appsettings.json");
+                ?? throw new Exception("EmailSettings could not be loaded.");
 
-            //Loading email and password from .env file for security reasons. Make sure to create a .env file in the root directory with your email credentials.
+            // Load credentials from environment variables
             Env.Load(Path.Combine(AppContext.BaseDirectory, "../../../.env"));
-            var username = Environment.GetEnvironmentVariable("EMAIL");
-            var password = Environment.GetEnvironmentVariable("EMAIL_PASSWORD");
-            if (string.IsNullOrWhiteSpace(username))
-                throw new Exception("EMAIL is missing from the .env file.");
 
-            if (string.IsNullOrWhiteSpace(password))
-                throw new Exception("EMAIL_PASSWORD is missing from the .env file.");
-            emailSettings.Username = username;
-            emailSettings.Password = password;
+            emailSettings.Username =
+                Environment.GetEnvironmentVariable("EMAIL") ?? "";
+
+            emailSettings.Password =
+                Environment.GetEnvironmentVariable("EMAIL_PASSWORD") ?? "";
+
+            if (string.IsNullOrWhiteSpace(emailSettings.Username))
+                throw new Exception("EMAIL is missing.");
+
+            if (string.IsNullOrWhiteSpace(emailSettings.Password))
+                throw new Exception("EMAIL_PASSWORD is missing.");
 
             return emailSettings;
         }

@@ -22,11 +22,26 @@ class Program
             return;
         }
 
+        // Load browser settings
+        var browserSettings = configuration
+            .GetSection("BrowserSettings")
+            .Get<BrowserSettings>()
+            ?? throw new Exception("BrowserSettings could not be loaded.");
+
+        // Load storage settings
+        var storageFileName = configuration
+            .GetValue<string>("StorageSettings:FileName")
+            ?? throw new Exception("Storage file name is missing.");
+
+        var storageFilePath = Path.Combine(
+            AppContext.BaseDirectory,
+            storageFileName);
+
         SearchCriteria balderCriteria;
 
         try
         {
-            balderCriteria = SearchCriteria.LoadForSource("Balder");
+            balderCriteria = SearchCriteria.LoadForSource(configuration, "Balder");
         }
         catch (Exception ex)
         {
@@ -35,17 +50,19 @@ class Program
         }
 
         //Initialize notification services
-        var emailSettings = EmailSettingsLoader.Load();
+        var emailSettings = EmailSettingsLoader.Load(configuration);
+
+        var storageService = new StorageService(storageFilePath);
+
+        //Initialize browser
+        await using var browser = new BrowserService(browserSettings);
+        await browser.InitAsync();
 
         var notificationServices = new List<INotificationService>
         {
             //Can add more notification services here in the future
             new EmailNotificationService(emailSettings)
         };
-
-        //Initialize browser
-        await using var browser = new BrowserService();
-        await browser.InitAsync();
 
         //Initialize apartment sources
         var apartmentSources = new List<IApartmentSource>
@@ -56,8 +73,9 @@ class Program
 
         //Initialize application services
         SearchManager searchManager = new(
-            notificationServices, 
-            apartmentSources);
+            notificationServices,
+            apartmentSources,
+            storageService);
 
         SearchLoop searchLoop = new(searchManager, loopInterval);
 
