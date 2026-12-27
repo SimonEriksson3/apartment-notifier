@@ -5,91 +5,92 @@ namespace ApartmentNotifier.Services
 {
     public class SearchManager
     {
-        private readonly List<IApartmentSource> _sources = new List<IApartmentSource>();
-        private readonly List<INotificationService> _notificationServices;
+        private readonly IReadOnlyList<INotificationService> _notificationServices;
+        private readonly IReadOnlyList<IApartmentSource> _apartmentSources;
 
-        public SearchManager(IEnumerable<INotificationService> notificationService)
+        public SearchManager(
+            IEnumerable<INotificationService> notificationServices,
+            IEnumerable<IApartmentSource> apartmentSources)
         {
-            _notificationServices = notificationService.ToList();
+            _notificationServices = notificationServices.ToList();
+            _apartmentSources = apartmentSources.ToList();
         }
 
         public async Task RunAsync()
         {
-            //Search criteria for BalderSource
-            SearchCriteria balderCriteria;
+            var foundApartments = new List<Apartment>();
+            var notifiedApartments = await StorageService.GetNotifiedApartments();
 
-            //Loading search criteria for sources
-            try
+            foreach (var source in _apartmentSources)
             {
-                balderCriteria = SearchCriteria.LoadForSource("Balder");
+                var apartments = await source.GetApartmentsAsync();
+
+                var filteredApartments = FilterApartments(
+                    apartments,
+                    source.Criteria,
+                    notifiedApartments);
+
+                foundApartments.AddRange(filteredApartments);
             }
-            catch (Exception e)
+
+            if (foundApartments.Count == 0)
             {
-                Console.WriteLine($"Error loading search criteria: {e.Message}");
+                Console.WriteLine("No new apartments found matching your criteria.");
                 return;
             }
 
-            await using var browser = new BrowserService();
-            var allApartments = new List<Apartment>();
-            var notifiedApartments = await StorageService.GetNotifiedApartments();
-            await browser.InitAsync();
+            Console.Write("Found ");
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.Write(foundApartments.Count);
+            Console.ResetColor();
+            Console.WriteLine(" new apartments matching your criteria.");
 
-            _sources.Add(new BalderSource(browser, balderCriteria));
-
-            foreach (var source in _sources)
+            foreach (var apartment in foundApartments)
             {
-                var apartments = await source.GetApartmentsAsync();
-                var filteredApartments = FilterApartments(apartments, source.Criteria, notifiedApartments);
-                allApartments.AddRange(filteredApartments);
+                Console.WriteLine(apartment);
             }
 
-            foreach (var apartment in allApartments)
+            foreach (var notificationService in _notificationServices)
             {
-                Console.WriteLine(apartment.ToString());
+                //Send notifications with each notification service
+                await notificationService.SendNotificationAsync(foundApartments);
             }
 
-            if (allApartments.Count > 0)
-            {
-                Console.WriteLine($"Found {allApartments.Count} new apartments matching your criteria.");
-                foreach (var notificationService in _notificationServices)
-                {
-                    //Send notifications
-                    await notificationService.SendNotificationAsync(allApartments);
-                }
-                await StorageService.SaveNotifiedApartments(allApartments); //Store apartments
-            }
-            else
-            {
-                Console.WriteLine("No new apartments found matching your criteria.");
-            }
-            //TODO: Det finns en bugg där den ibland (eller relativt ofta) missar vad som verkar vara den första apartment-objektet hos balder
+            await StorageService.SaveNotifiedApartments(foundApartments); //Store apartments
         }
 
-        public IEnumerable<Apartment> FilterApartments(IEnumerable<Apartment> apartments, SearchCriteria criteria, List<Apartment> notifiedApartments)
+        public IEnumerable<Apartment> FilterApartments(
+            IEnumerable<Apartment> apartments, 
+            SearchCriteria criteria, 
+            List<Apartment> notifiedApartments)
         {
+            var notifiedIds = new HashSet<string>(
+                notifiedApartments.Select(a => a.Id));
 
-            var notifiedIds = new HashSet<string>(notifiedApartments.Select(a => a.Id)).ToHashSet();
-
-            var filtered = apartments.AsEnumerable();
+            var filtered = apartments;
 
             if (criteria.MaxRent.HasValue)
             {
-                filtered = filtered.Where(a => a.Rent > 0 && a.Rent <= criteria.MaxRent.Value);
+                filtered = filtered.Where(a => 
+                    a.Rent > 0 && a.Rent <= criteria.MaxRent.Value);
             }
 
             if (criteria.MinSize.HasValue)
             {
-                filtered = filtered.Where(a => a.Size >= criteria.MinSize.Value);
+                filtered = filtered.Where(a => 
+                    a.Size >= criteria.MinSize.Value);
             }
 
             if (criteria.MinBedrooms.HasValue)
             {
-                filtered = filtered.Where(a => a.Bedrooms >= criteria.MinBedrooms.Value);
+                filtered = filtered.Where(a => 
+                    a.Bedrooms >= criteria.MinBedrooms.Value);
             }
 
             if (criteria.MaxBedrooms.HasValue)
             {
-                filtered = filtered.Where(a => a.Bedrooms <= criteria.MaxBedrooms.Value);
+                filtered = filtered.Where(a => 
+                    a.Bedrooms <= criteria.MaxBedrooms.Value);
             }
 
             //Exclude already notified apartments
