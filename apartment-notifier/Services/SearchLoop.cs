@@ -29,7 +29,10 @@ namespace ApartmentNotifier.Services
                 }
                 catch (Exception e)
                 {
-                    Console.WriteLine(ConsoleColor.Red + $"Error during search loop: {e.Message}" + ConsoleColor.White);
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine($"Error during search loop: {e.Message}");
+                    Console.WriteLine("Apartments have not been saved as notified and will be retried during the next search.");
+                    Console.ResetColor();
                 }
 
                 if (cancellationToken.IsCancellationRequested) break;

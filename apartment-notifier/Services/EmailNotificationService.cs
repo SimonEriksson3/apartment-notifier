@@ -1,4 +1,5 @@
 ﻿using ApartmentNotifier.Models;
+using System.Net;
 using System.Net.Mail;
 using System.Text;
 
@@ -12,32 +13,33 @@ namespace ApartmentNotifier.Services
         {
             _settings = settings;
         }
-        public Task SendNotificationAsync(IEnumerable<Apartment> apartments)
+        public async Task SendNotificationAsync(IEnumerable<Apartment> apartments)
         {
-            try
+            using SmtpClient smtpClient = new (_settings.SmtpServer);
+
+            smtpClient.UseDefaultCredentials = false;
+
+            smtpClient.Credentials = new NetworkCredential(
+                _settings.Username, 
+                _settings.Password);
+
+            smtpClient.Port = _settings.Port;
+            smtpClient.EnableSsl = true;
+
+            using MailMessage mailMessage = new();
+
+            mailMessage.From = new MailAddress(
+                _settings.Username,
+                "Apartment Notifier");
+
+            foreach (var recipient in _settings.Recipients)
             {
-                SmtpClient smtpClient = new SmtpClient(_settings.SmtpServer);
-                smtpClient.UseDefaultCredentials = false;
-                System.Net.NetworkCredential authInfo = new System.Net.NetworkCredential(_settings.Username, _settings.Password);
-                smtpClient.Credentials = authInfo;
-                smtpClient.Port = _settings.Port;
-                smtpClient.EnableSsl = true;
+                mailMessage.To.Add(recipient);
+            }
 
-                MailAddress from = new MailAddress(_settings.Username, "Apartment Notifier");
-                MailMessage mailMessage = new MailMessage();
+            var html = new StringBuilder();
 
-                mailMessage.From = from;
-
-                foreach (var recipient in _settings.Recipients)
-                {
-                    mailMessage.To.Add(recipient);
-                }
-                mailMessage.Subject = "New apartments found";
-                mailMessage.SubjectEncoding = Encoding.UTF8;
-
-                var html = new StringBuilder();
-
-                html.Append($"""
+            html.Append($"""
                             <!DOCTYPE html>
                             <html lang="sv">
                             <head>
@@ -49,9 +51,9 @@ namespace ApartmentNotifier.Services
                                     <p>Here are the apartments that match your search criteria:</p>
                             """);
 
-                foreach (var apartment in apartments)
-                {
-                    html.Append($"""
+            foreach (var apartment in apartments)
+            {
+                html.Append($"""
                                 <div style="background-color:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:18px; margin-bottom:16px;">
                                     <h3 style="margin-top:0; color:#263b50;">{System.Net.WebUtility.HtmlEncode(apartment.Address)}</h3>
 
@@ -83,23 +85,20 @@ namespace ApartmentNotifier.Services
                                     </a>
                                 </div>
                                 """);
-                }
-                html.Append("""
+            }
+            html.Append("""
                             </div>
                             </body>
                             </html>
                             """);
-                mailMessage.Body = html.ToString();
-                mailMessage.IsBodyHtml = true;
-                mailMessage.BodyEncoding = Encoding.UTF8;
-                smtpClient.Send(mailMessage);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error sending email notification: {ex.Message}");
-            }
 
-            return Task.CompletedTask;
+            mailMessage.Subject = "New apartments found";
+            mailMessage.SubjectEncoding = Encoding.UTF8;
+            mailMessage.Body = html.ToString();
+            mailMessage.IsBodyHtml = true;
+            mailMessage.BodyEncoding = Encoding.UTF8;
+
+            await smtpClient.SendMailAsync(mailMessage);
         }
     }
 }
