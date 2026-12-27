@@ -70,18 +70,22 @@ namespace ApartmentNotifier.Sources
                 //Loop through the pages until there are no more apartments to load
                 while (hasMorePages)
                 {
-                    var apartmentIdentifiers = await _page.Locator("article").AllAsync();
-                    Console.WriteLine($"Found {apartmentIdentifiers.Count} apartment cards.");
+                    var apartmentLinks = await _page.Locator("a[href*='/bostader/']").AllAsync();
 
-                    if (apartmentIdentifiers.Count == 0)
+                    Console.WriteLine($"Found {apartmentLinks.Count} apartment cards.");
+
+                    if (apartmentLinks.Count == 0)
                     {
                         hasMorePages = false;
                         break;
                     }
 
-                    foreach (var identifier in apartmentIdentifiers)
+                    foreach (var link in apartmentLinks)
                     {
-                        var apartment = await ParseApartmentIdentifiersAsync(identifier);
+                        var card = link.Locator("article");
+
+                        var apartment = await ParseApartmentIdentifiersAsync(card);
+
                         if (apartment != null)
                         {
                             apartments.Add(apartment);
@@ -89,18 +93,19 @@ namespace ApartmentNotifier.Sources
                     }
 
                     hasMorePages = await TryGoToNextPageAsync(_page);
+
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error while getting apartments from Balder: {ex.Message}");
+                Console.WriteLine(ConsoleColor.Red + $"Error while getting apartments from Balder: {ex.Message}" + ConsoleColor.White);
             }
             finally
             {
                 if (_page != null)
                 {
                     //Close the page after use
-                    await _page.CloseAsync();
+                    //await _page.CloseAsync();
                 }
             }
 
@@ -119,7 +124,7 @@ namespace ApartmentNotifier.Sources
                 await searchField.FillAsync(location);
                 var locationOption = page.GetByRole(AriaRole.Option, new() { Name = location }).First;
                 await locationOption.ClickAsync();
-                await page.WaitForTimeoutAsync(200);
+                await page.WaitForTimeoutAsync(1000);
             }
         }
 
@@ -139,8 +144,6 @@ namespace ApartmentNotifier.Sources
             }
 
             string href = await linkElement.GetAttributeAsync("href") ?? "Unknown";
-
-            Console.WriteLine($"Found apartment link: {href}");
 
             if (href.Contains("/projekt/") || string.IsNullOrEmpty(href))
             {
