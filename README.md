@@ -84,9 +84,12 @@ Example:
 
 ```json
 {
+  "GlobalSettings": {
+    "LoopIntervalInSeconds": 600
+  },
   "Sources": {
     "Balder": {
-      "Locations": ["Åstorp"],
+      "Locations": [ "Åstorp", "Malmö", "Helsingborg" ],
       "MaxRent": 10000,
       "MinSize": 40,
       "MinBedrooms": 2,
@@ -97,6 +100,14 @@ Example:
     "SmtpServer": "smtp.gmail.com",
     "Port": 587,
     "Recipients": ["your-address@example.com"]
+  },
+  "BrowserSettings": {
+    "Headless": false,
+    "ViewportWidth": 1280,
+    "ViewportHeight": 1024
+  },
+  "StorageSettings": {
+    "FileName": "notified_apartments.json"
   }
 }
 ```
